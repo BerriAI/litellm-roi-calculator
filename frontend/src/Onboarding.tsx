@@ -5,16 +5,17 @@ import { Input } from "@/components/ui/input";
 import { TextPicker } from "./TextPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage, type AppState, type Settings } from "./api";
-import { Field, formValues, settingsUpdate, type FormValues } from "./configuration";
+import { Field, formValues, gitTerms, settingsUpdate, type FormValues } from "./configuration";
 import { GitConnection } from "./GitConnection";
 import { githubConnectionFields } from "./GitHubConnection";
 import { azureDevOpsConnectionFields } from "./AzureDevOpsConnection";
+import { gitLabConnectionFields } from "./GitLabConnection";
 import { SyncProgress } from "./SyncProgress";
 
 const steps = ["Gateway", "Repositories", "Estimator & sync"];
 const stepFields = [
   ["gateway_url", "admin_key"],
-  [...githubConnectionFields, ...azureDevOpsConnectionFields, "repos"],
+  [...githubConnectionFields, ...azureDevOpsConnectionFields, ...gitLabConnectionFields, "repos"],
   ["estimator_model", "estimator_prompt", "estimator_key", "backfill_days", "update_interval_hours"],
 ];
 
@@ -96,11 +97,11 @@ export function Onboarding({ state, refresh, connectionError }: {
       {progress ? <section className="setup-panel">
         <h1 ref={heading} tabIndex={-1}>{state.status.running ? "Preparing your dashboard" : state.status.phase === "cancelled" ? "Backfill cancelled" : state.status.error ? "Backfill needs attention" : "Starting backfill"}</h1>
         <p className="onboarding-description">{state.status.running ? "Importing the last" : "History window:"} {state.settings.backfill_days} days from your gateway and {state.settings.repos.length} {state.settings.repos.length === 1 ? "repository" : "repositories"}.</p>
-        <ol className="backfill-stages" aria-label="Backfill progress">{["Import gateway spend", "Import merged pull requests", "Estimate engineering hours"].map((label, i) => <li key={label} className={activePhase === i ? "active" : ""}>
+        <ol className="backfill-stages" aria-label="Backfill progress">{["Import gateway spend", `Import merged ${gitTerms(state.settings.git_provider).prsLower}`, "Estimate engineering hours"].map((label, i) => <li key={label} className={activePhase === i ? "active" : ""}>
           {activePhase > i ? <Check aria-label="Complete" /> : state.status.running && activePhase === i ? <Loader2 className="animate-spin" aria-label="In progress" /> : <Circle aria-label="Pending" />}
           <span>{label}</span>
         </li>)}</ol>
-        <div className="backfill-detail"><SyncProgress status={state.status} /></div>
+        <div className="backfill-detail"><SyncProgress status={state.status} provider={state.settings.git_provider} /></div>
         {state.status.error && <p role="alert" className="text-sm text-destructive mt-5">{state.status.error}</p>}
         <div className="onboarding-actions">
           {state.status.running ? <Button variant="outline" disabled={busy} onClick={() => void syncAction(true)}>Cancel backfill</Button> : <>
